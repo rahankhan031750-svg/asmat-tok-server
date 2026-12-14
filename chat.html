@@ -62,7 +62,7 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 .prof .av{width:96px;height:96px;font-size:42px;margin:0 auto 14px}
 .invite{background:#005c4b;border-radius:14px;padding:16px;margin:16px;text-align:center;line-height:1.5}
 </style></head><body>
-<header><b>💬 AsmatChat</b><span id="who"></span><button id="invite" style="display:none">➕ Dost bulao</button><button id="logout" style="display:none">Logout</button></header>
+<header><b>💬 AsmatChat</b><span id="who"></span><button id="invite" style="display:none">➕ Invite</button><button id="logout" style="display:none">Logout</button></header>
 <div id="auth"><div class="card">
 <div class="logo">💬</div><h1>AsmatChat</h1><p id="sub">Login with your phone number</p>
 <div class="lbl">Your name</div><input id="name" placeholder="e.g. Asmat">
@@ -125,7 +125,7 @@ document.getElementById('cc').innerHTML=COUNTRIES.map(c=>`<option value="${c[1]}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 async function api(path,opts){const r=await fetch(API+path,opts);const j=await r.json();
-  if(!r.ok)throw new Error(j.error||'Masla ho gaya');return j;}
+  if(!r.ok)throw new Error(j.error||'Something went wrong');return j;}
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 
 let authMode='register';
@@ -161,22 +161,22 @@ async function loadList(){try{
   if(tab==='profile'){
     html=`<div class="prof"><div class="av">${esc(me.name[0].toUpperCase())}</div>
     <h2>${esc(me.name)}</h2><p style="color:#8696a0;margin-top:4px">@${esc(me.username)}</p></div>
-    <div class="invite">👋 <b>Doston ko bulao</b><br>Link bhejo, wo account bana kar tum se chat, voice note aur call kar sakenge.<br>
-    <button class="btn" onclick="invite()">Link Share Karo</button></div>
+    <div class="invite">👋 <b>Invite friends</b><br>Send the link, they can create an account and chat, voice note and call you.<br>
+    <button class="btn" onclick="invite()">Share Link</button></div>
     <div class="empty">AsmatChat v2.1<br>Chat • Group • Photo • Voice • Audio/Video Call</div>`;
   }else if(tab==='calls'){
     const list=users.filter(match);
-    html='<div class="sec">CALL KARO</div>'+(list.length?list.map(u=>
+    html='<div class="sec">CALL</div>'+(list.length?list.map(u=>
      `<div class="row"><div class="av">${esc(u.name[0].toUpperCase())}${online.includes(u.username)?'<span class="dot"></span>':''}</div>
       <div class="t"><div class="n">${esc(u.name)}</div><div class="l">${online.includes(u.username)?'online':'offline'}</div></div>
       <div class="callbtns2"><button class="ic" onclick="callUser('${u.username}',false)">📞</button>
       <button class="ic" onclick="callUser('${u.username}',true)">📹</button></div></div>`).join('')
-     :'<div class="empty">Abhi koi dost nahi hai.<br>Upar <b>Dost bulao</b> se link bhejo 👋</div>');
+     :'<div class="empty">No friends yet.<br>Tap <b>Invite</b> above to send the link 👋</div>');
   }else if(tab==='people'){
     const list=users.filter(match);
-    html='<div class="sec">SAB LOG ('+list.length+')</div>'+(list.length?list.map(u=>
-      row(u.username,u.name,online.includes(u.username)?'online hai — chat shuru karo':'Start chatting',0)).join('')
-      :'<div class="empty">Abhi koi aur account nahi bana.<br>Upar <b>Dost bulao</b> se link bhejo, dost account banayega to yahan nazar aayega 👋</div>');
+    html='<div class="sec">ALL PEOPLE ('+list.length+')</div>'+(list.length?list.map(u=>
+      row(u.username,u.name,online.includes(u.username)?'online — start chatting':'Start chatting',0)).join('')
+      :'<div class="empty">No other accounts yet.<br>Tap <b>Invite</b> above, when your friend joins they will appear here 👋</div>');
   }else{
     let rows=await api('/api/chat/inbox?me='+me.username);
     rows.forEach(r=>names[r.username]=r.name);
@@ -186,9 +186,9 @@ async function loadList(){try{
     html=rows.map(r=>row(r.username,r.name,r.last,r.time,r.mine)).join('');
     const inInbox=new Set(rows.map(r=>r.username));
     const rest=users.filter(u=>match(u)&&!inInbox.has(u.username));
-    if(rest.length)html+='<div class="sec">SAB LOG — CHAT SHURU KARO</div>'+
-      rest.map(u=>row(u.username,u.name,online.includes(u.username)?'online hai':'Start chatting',0)).join('');
-    if(users.length===0)html+='<div class="invite">👋 <b>Abhi tum akelay ho</b><br>Doston ko link bhejo, wo account bana kar yahan aa jayenge.<br><button class="btn" onclick="invite()">Link Share Karo</button></div>';
+    if(rest.length)html+='<div class="sec">ALL PEOPLE — CHAT SHURU KARO</div>'+
+      rest.map(u=>row(u.username,u.name,online.includes(u.username)?'online':'Start chatting',0)).join('');
+    if(users.length===0)html+='<div class="invite">👋 <b>You are alone here</b><br>Send the link to friends, they will appear here after joining.<br><button class="btn" onclick="invite()">Share Link</button></div>';
   }
   $('list').innerHTML=html;
 }catch(e){}}
@@ -197,10 +197,10 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
   $('search').style.display=tab==='profile'?'none':'block';loadList();});
 window.invite=async()=>{const url='https://asmat-tok-server.netlify.app/chat.html';
-  const text='AsmatChat par aao, mere sath chat karo! Mera username: @'+me.username+'\n'+url;
+  const text='Join AsmatChat and chat with me! My username: @'+me.username+'\n'+url;
   if(navigator.share){try{await navigator.share({title:'AsmatChat',text,url});return;}catch(e){}}
   try{await navigator.clipboard.writeText(text);alert('Link copy ho gaya — dost ko bhej do ✅');}
-  catch(e){prompt('Ye link dost ko bhejo:',text);}};
+  catch(e){prompt('Send this link to your friend:',text);}};
 $('invite').onclick=()=>invite();
 window.callUser=(u,isVideo)=>{openChat(u);setTimeout(()=>startCall(isVideo),600);};
 $('q').oninput=loadList;
@@ -247,7 +247,7 @@ window.msgMenu=id=>{const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
    (m.text?`<button onclick="sheetAct('copy','${id}')">📋 Copy</button>`:'')+
    (mine&&m.text?`<button onclick="sheetAct('edit','${id}')">✏️ Edit</button>`:'')+
    (mine?`<button class="danger" onclick="sheetAct('delete','${id}')">🗑️ Delete for everyone</button>`:'')+
-   `<button onclick="closeSheet()">✕ Band karo</button>`;
+   `<button onclick="closeSheet()">✕ Close</button>`;
   $('sheet').style.display='flex';};
 window.closeSheet=()=>$('sheet').style.display='none';
 $('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet();};
