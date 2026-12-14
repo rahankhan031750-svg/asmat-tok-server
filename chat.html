@@ -64,13 +64,13 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 </style></head><body>
 <header><b>💬 AsmatChat</b><span id="who"></span><button id="invite" style="display:none">➕ Dost bulao</button><button id="logout" style="display:none">Logout</button></header>
 <div id="auth"><div class="card">
-<div class="logo">💬</div><h1>AsmatChat</h1><p id="sub">Enter your number, we will send an SMS code</p>
+<div class="logo">💬</div><h1>AsmatChat</h1><p id="sub">Login with your phone number</p>
 <div class="lbl">Your name</div><input id="name" placeholder="e.g. Asmat">
 <div class="lbl">Country &amp; phone number</div><div style="display:flex;gap:6px">
 <select id="cc" style="width:38%;padding:13px;border-radius:10px;border:0;background:#2a3942;color:#fff;font-size:15px"></select>
 <input id="phone" placeholder="Phone number" inputmode="tel" style="flex:1"></div>
-<input id="otp" placeholder="SMS code" inputmode="numeric" style="display:none"><div id="recaptcha"></div>
-<div id="err"></div><button class="btn" id="go">Send SMS Code</button>
+<div class="lbl">Password</div><input id="pass" type="password" placeholder="Your password">
+<div id="err"></div><button class="btn" id="go">Create Account</button><button class="link" id="toggle">Already have an account? Login</button>
 
 </div></div>
 <div id="main">
@@ -127,24 +127,17 @@ async function api(path,opts){const r=await fetch(API+path,opts);const j=await r
   if(!r.ok)throw new Error(j.error||'Masla ho gaya');return j;}
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 
-let confirmResult=null;
+let authMode='register';
+$('toggle').onclick=()=>{authMode=authMode==='register'?'login':'register';
+  $('go').textContent=authMode==='register'?'Create Account':'Login';
+  $('toggle').textContent=authMode==='register'?'Already have an account? Login':'Create a new account';};
 $('go').onclick=async()=>{try{$('err').textContent='';
-  if(!confirmResult){
-    const phone=$('cc').value+$('phone').value.replace(/\D/g,'').replace(/^0+/,'');
-    if(phone.length<10)throw new Error('Enter a correct phone number');
-    $('go').textContent='Sending code...';
-    if(!window._fb){firebase.initializeApp({apiKey:"AIzaSyBxo8Azutniptdj2eNPwYjfMwWcjAWrXGI",authDomain:"asmat-chat.firebaseapp.com",projectId:"asmat-chat",messagingSenderId:"620638435334",appId:"1:620638435334:web:78d21e51dfd684154b6b87"});window._fb=1;}
-    window._rc=new firebase.auth.RecaptchaVerifier('recaptcha',{size:'invisible'});
-    confirmResult=await firebase.auth().signInWithPhoneNumber(phone,window._rc);
-    $('otp').style.display='block';$('go').textContent='Verify Code & Open App';
-    $('sub').textContent='Code sent to '+phone;
-  }else{
-    const cred=await confirmResult.confirm($('otp').value.trim());
-    const idToken=await cred.user.getIdToken();
-    me=await post('/api/chat/phone',{idToken,name:$('name').value});
-    localStorage.setItem('chat_me',JSON.stringify(me));showMain();initE2EE();
-  }
-}catch(e){$('err').textContent=e.message;$('go').textContent=confirmResult?'Verify Code & Open App':'Send SMS Code';}};
+  const phone=($('cc').value+$('phone').value.replace(/\D/g,'').replace(/^0+/,'')).replace('+','');
+  if(phone.length<9)throw new Error('Enter a correct phone number');
+  if($('pass').value.length<4)throw new Error('Password must be at least 4 characters');
+  me=await post('/api/chat/'+authMode,{name:$('name').value,username:phone,password:$('pass').value});
+  localStorage.setItem('chat_me',JSON.stringify(me));showMain();initE2EE();
+}catch(e){$('err').textContent=e.message;}};
 $('logout').onclick=()=>{localStorage.removeItem('chat_me');location.reload();};
 function showMain(){$('auth').style.display='none';$('chat').style.display='none';
   $('main').style.display='flex';$('logout').style.display='block';
