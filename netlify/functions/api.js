@@ -81,6 +81,28 @@ exports.handler = async (event) => {
       db.users[u].seen = Date.now(); await save(db);
       return J(200, { ok: true, username: u, name: db.users[u].name, token: makeToken(u) });
     }
+
+    if (path === '/api/chat/phone' && event.httpMethod === 'POST') {
+      try {
+        const parts = String(body.idToken||'').split('.');
+        if (parts.length!==3) return J(401,{error:'Code verify nahi hua'});
+        const head = JSON.parse(Buffer.from(parts[0],'base64url').toString());
+        const pay = JSON.parse(Buffer.from(parts[1],'base64url').toString());
+        if (pay.aud!=='asmat-chat' || pay.iss!=='https://securetoken.google.com/asmat-chat'
+            || pay.exp*1000<Date.now() || !pay.phone_number)
+          return J(401,{error:'Code verify nahi hua'});
+        const certs = await (await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com')).json();
+        const cert = certs[head.kid]; if(!cert) return J(401,{error:'Code verify nahi hua'});
+        const ok = crypto.createVerify('RSA-SHA256').update(parts[0]+'.'+parts[1])
+          .verify(cert, Buffer.from(parts[2],'base64url'));
+        if(!ok) return J(401,{error:'Code verify nahi hua'});
+        const u = pay.phone_number.replace(/\D/g,'');
+        if(!db.users[u]) db.users[u]={name:String(body.name||'User').slice(0,40),pass:hash(Math.random()+''),seen:Date.now()};
+        else if(body.name) db.users[u].name=String(body.name).slice(0,40);
+        await save(db);
+        return J(200,{ok:true,username:u,name:db.users[u].name,token:makeToken(u)});
+      } catch(e){ return J(401,{error:'Code verify nahi hua'}); }
+    }
     if (path === '/api/chat/users' && event.httpMethod === 'GET') {
       const me = q.me || '';
       return J(200, Object.keys(db.users).filter(u => u !== me)
