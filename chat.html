@@ -64,15 +64,17 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 </style></head><body>
 <header><b>💬 AsmatChat</b><span id="who"></span><button id="invite" style="display:none">➕ Dost bulao</button><button id="logout" style="display:none">Logout</button></header>
 <div id="auth"><div class="card">
-<h1>AsmatChat</h1><p id="sub">Account banao aur doston se chat karo</p>
-<input id="name" placeholder="Tumhara naam (masalan Asmat)">
-<input id="user" placeholder="Username (masalan asmat)" autocapitalize="none">
-<input id="pass" type="password" placeholder="Password">
-<p style="text-align:left;line-height:1.9">💬 Chat &nbsp; 👥 Group &nbsp; 📷 Photo<br>🎤 Voice note &nbsp; 📞 Audio call &nbsp; 📹 Video call</p><div id="err"></div><button class="btn" id="go">Account Banao</button>
-<button class="link" id="toggle">Pehle se account hai? Login karo</button>
+<h1>AsmatChat</h1><p id="sub">Enter your number, we will send an SMS code</p>
+<input id="name" placeholder="Your name (e.g. Asmat)">
+<div style="display:flex;gap:6px">
+<select id="cc" style="width:38%;padding:13px;border-radius:10px;border:0;background:#2a3942;color:#fff;font-size:15px"></select>
+<input id="phone" placeholder="Phone number" inputmode="tel" style="flex:1"></div>
+<input id="otp" placeholder="SMS code" inputmode="numeric" style="display:none"><div id="recaptcha"></div>
+<div id="err"></div><button class="btn" id="go">Send SMS Code</button>
+
 </div></div>
 <div id="main">
-<div id="search"><input id="q" placeholder="🔍 Dost ka username search karo"></div>
+<div id="search"><input id="q" placeholder="🔍 Search by phone number or name"></div>
 <div id="list" style="flex:1;overflow-y:auto"></div>
 <div id="tabs">
 <button data-tab="chats" class="on"><span>💬</span>Chats</button>
@@ -87,7 +89,7 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 <div class="t"><div class="n" id="cname"></div><div id="typing"></div></div>
 <button class="ic" id="acall" title="Audio call">📞</button>
 <button class="ic" id="vcall" title="Video call">📹</button></div>
-<div style="padding:8px 12px;background:#111b21"><input id="msearch" placeholder="🔍 Is chat me search karo" style="margin:0;border-radius:24px"></div><div id="msgs"></div>
+<div style="padding:8px 12px;background:#111b21"><input id="msearch" placeholder="🔍 Search in this chat" style="margin:0;border-radius:24px"></div><div id="msgs"></div>
 <div id="replybar"><span id="replyprev"></span><button id="cancelreply">✕</button></div>
 <div id="emojis"></div>
 <div id="sendbar">
@@ -97,7 +99,7 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 <button class="ic" id="micbtn">🎤</button>
 <select id="ttl" style="background:#2a3942;color:#fff;border:0;border-radius:20px;padding:10px 4px">
 <option value="0">♾️</option><option value="10">10s</option><option value="60">1m</option><option value="3600">1h</option></select>
-<input id="text" placeholder="Message likho...">
+<input id="text" placeholder="Type a message...">
 <button class="ic" id="send">➤</button></div></div>
 <div id="sheet"><div class="box" id="sheetbox"></div></div>
 <div id="callmodal">
@@ -105,28 +107,44 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 <video id="remoteV" autoplay playsinline></video>
 <video id="localV" autoplay playsinline muted></video>
 <div class="callbtns">
-<button id="accept" style="display:none;background:#25d366">Call Uthao</button>
-<button id="mute" style="background:#2a3942;color:#fff">Mic Band</button>
-<button id="hang" style="background:#e53935;color:#fff">Call Kato</button>
+<button id="accept" style="display:none;background:#25d366">Answer</button>
+<button id="mute" style="background:#2a3942;color:#fff">Mute</button>
+<button id="hang" style="background:#e53935;color:#fff">Hang up</button>
 </div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 const API='https://asmat-tok-server.netlify.app';
 let me=JSON.parse(localStorage.getItem('chat_me')||'null');
-let mode='register',other=null,otherName='',timer=null,replyTo=null,msgs=[],online=[],tab='chats',names={all:'Group Chat (Sab)'};
+let mode='register'
+const COUNTRIES=[["Pakistan","+92"],["India","+91"],["Bangladesh","+880"],["Afghanistan","+93"],["UAE","+971"],["Saudi Arabia","+966"],["Qatar","+974"],["Kuwait","+965"],["Oman","+968"],["Bahrain","+973"],["Turkey","+90"],["Iran","+98"],["Iraq","+964"],["USA/Canada","+1"],["UK","+44"],["Germany","+49"],["France","+33"],["Italy","+39"],["Spain","+34"],["Netherlands","+31"],["Belgium","+32"],["Switzerland","+41"],["Austria","+43"],["Sweden","+46"],["Norway","+47"],["Denmark","+45"],["Finland","+358"],["Poland","+48"],["Portugal","+351"],["Greece","+30"],["Ireland","+353"],["Russia","+7"],["Ukraine","+380"],["China","+86"],["Japan","+81"],["South Korea","+82"],["Indonesia","+62"],["Malaysia","+60"],["Singapore","+65"],["Thailand","+66"],["Vietnam","+84"],["Philippines","+63"],["Australia","+61"],["New Zealand","+64"],["South Africa","+27"],["Nigeria","+234"],["Kenya","+254"],["Egypt","+20"],["Morocco","+212"],["Algeria","+213"],["Tunisia","+216"],["Ethiopia","+251"],["Ghana","+233"],["Brazil","+55"],["Mexico","+52"],["Argentina","+54"],["Chile","+56"],["Colombia","+57"],["Peru","+51"],["Nepal","+977"],["Sri Lanka","+94"],["Myanmar","+95"],["Cambodia","+855"],["Uzbekistan","+998"],["Kazakhstan","+7"],["Azerbaijan","+994"],["Georgia","+995"],["Armenia","+374"],["Jordan","+962"],["Lebanon","+961"],["Syria","+963"],["Yemen","+967"],["Libya","+218"],["Sudan","+249"],["Somalia","+252"],["Tanzania","+255"],["Uganda","+256"],["Angola","+244"],["Zambia","+260"],["Zimbabwe","+263"],["Mozambique","+258"],["Cameroon","+237"],["Ivory Coast","+225"],["Senegal","+221"],["Mali","+223"],["Burkina Faso","+226"],["Niger","+227"],["Chad","+235"],["Guinea","+224"],["Benin","+229"],["Rwanda","+250"],["Bolivia","+591"],["Ecuador","+593"],["Guatemala","+502"],["Cuba","+53"],["Dominican Rep","+1"],["Honduras","+504"],["Paraguay","+595"],["El Salvador","+503"],["Nicaragua","+505"],["Costa Rica","+506"],["Panama","+507"],["Uruguay","+598"],["Venezuela","+58"],["Hungary","+36"],["Czechia","+420"],["Romania","+40"],["Bulgaria","+359"],["Croatia","+385"],["Serbia","+381"],["Slovakia","+421"],["Slovenia","+386"],["Lithuania","+370"],["Latvia","+371"],["Estonia","+372"],["Iceland","+354"],["Luxembourg","+352"],["Malta","+356"],["Cyprus","+357"],["Albania","+355"],["North Macedonia","+389"],["Bosnia","+387"],["Montenegro","+382"],["Moldova","+373"],["Belarus","+375"]];
+$('cc').innerHTML=COUNTRIES.map(c=>`<option value="${c[1]}">${c[0]} ${c[1]}</option>`).join('');
+,other=null,otherName='',timer=null,replyTo=null,msgs=[],online=[],tab='chats',names={all:'Group Chat (Everyone)'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 async function api(path,opts){const r=await fetch(API+path,opts);const j=await r.json();
   if(!r.ok)throw new Error(j.error||'Masla ho gaya');return j;}
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-$('toggle').onclick=()=>{mode=mode==='register'?'login':'register';
-  $('name').style.display=mode==='register'?'block':'none';
-  $('go').textContent=mode==='register'?'Account Banao':'Login';
-  $('toggle').textContent=mode==='register'?'Pehle se account hai? Login karo':'Naya account banao';};
+
+let confirmResult=null;
 $('go').onclick=async()=>{try{$('err').textContent='';
-  me=await post('/api/chat/'+mode,{name:$('name').value,username:$('user').value,password:$('pass').value});
-  localStorage.setItem('chat_me',JSON.stringify(me));showMain();initE2EE();
-}catch(e){$('err').textContent=e.message;}};
+  if(!confirmResult){
+    const phone=$('cc').value+$('phone').value.replace(/\D/g,'').replace(/^0+/,'');
+    if(phone.length<10)throw new Error('Enter a correct phone number');
+    $('go').textContent='Sending code...';
+    if(!window._fb){firebase.initializeApp({apiKey:"AIzaSyBxo8Azutniptdj2eNPwYjfMwWcjAWrXGI",authDomain:"asmat-chat.firebaseapp.com",projectId:"asmat-chat",messagingSenderId:"620638435334",appId:"1:620638435334:web:78d21e51dfd684154b6b87"});window._fb=1;}
+    window._rc=new firebase.auth.RecaptchaVerifier('recaptcha',{size:'invisible'});
+    confirmResult=await firebase.auth().signInWithPhoneNumber(phone,window._rc);
+    $('otp').style.display='block';$('go').textContent='Verify Code & Open App';
+    $('sub').textContent='Code sent to '+phone;
+  }else{
+    const cred=await confirmResult.confirm($('otp').value.trim());
+    const idToken=await cred.user.getIdToken();
+    me=await post('/api/chat/phone',{idToken,name:$('name').value});
+    localStorage.setItem('chat_me',JSON.stringify(me));showMain();initE2EE();
+  }
+}catch(e){$('err').textContent=e.message;$('go').textContent=confirmResult?'Verify Code & Open App':'Send SMS Code';}};
 $('logout').onclick=()=>{localStorage.removeItem('chat_me');location.reload();};
 function showMain(){$('auth').style.display='none';$('chat').style.display='none';
   $('main').style.display='flex';$('logout').style.display='block';
@@ -162,19 +180,19 @@ async function loadList(){try{
   }else if(tab==='people'){
     const list=users.filter(match);
     html='<div class="sec">SAB LOG ('+list.length+')</div>'+(list.length?list.map(u=>
-      row(u.username,u.name,online.includes(u.username)?'online hai — chat shuru karo':'Chat shuru karo',0)).join('')
+      row(u.username,u.name,online.includes(u.username)?'online hai — chat shuru karo':'Start chatting',0)).join('')
       :'<div class="empty">Abhi koi aur account nahi bana.<br>Upar <b>Dost bulao</b> se link bhejo, dost account banayega to yahan nazar aayega 👋</div>');
   }else{
     let rows=await api('/api/chat/inbox?me='+me.username);
     rows.forEach(r=>names[r.username]=r.name);
     if(!rows.find(r=>r.username==='all'))
-      rows.unshift({username:'all',name:'Group Chat (Sab)',last:'Sab ke sath chat',time:0});
+      rows.unshift({username:'all',name:'Group Chat (Everyone)',last:'Chat with everyone',time:0});
     rows=rows.filter(r=>match({username:r.username,name:r.name}));
     html=rows.map(r=>row(r.username,r.name,r.last,r.time,r.mine)).join('');
     const inInbox=new Set(rows.map(r=>r.username));
     const rest=users.filter(u=>match(u)&&!inInbox.has(u.username));
     if(rest.length)html+='<div class="sec">SAB LOG — CHAT SHURU KARO</div>'+
-      rest.map(u=>row(u.username,u.name,online.includes(u.username)?'online hai':'Chat shuru karo',0)).join('');
+      rest.map(u=>row(u.username,u.name,online.includes(u.username)?'online hai':'Start chatting',0)).join('');
     if(users.length===0)html+='<div class="invite">👋 <b>Abhi tum akelay ho</b><br>Doston ko link bhejo, wo account bana kar yahan aa jayenge.<br><button class="btn" onclick="invite()">Link Share Karo</button></div>';
   }
   $('list').innerHTML=html;
@@ -201,11 +219,11 @@ window.openChat=(u)=>{other=u;const n=names[u]||u;otherName=n;$('main').style.di
 $('back').onclick=showMain;
 async function loadMsgs(){if(!other)return;try{
   msgs=await api(`/api/chat/messages?me=${me.username}&other=${other}`);
-  for(const m of msgs){if(m.e2ee&&myKeys&&!m._dec){try{m.text=await decryptText(m.e2ee);}catch(e){m.text='🔒 (purani key)';}m._dec=1;}}
+  for(const m of msgs){if(m.e2ee&&myKeys&&!m._dec){try{m.text=await decryptText(m.e2ee);}catch(e){m.text='🔒 (old key)';}m._dec=1;}}
   const last=msgs[msgs.length-1];
   if(last&&last.from!==me.username&&window._lastId!==last.id){
     if(window._lastId&&window.Notification&&Notification.permission==='granted'&&document.hidden)
-      new Notification('AsmatChat: '+last.from,{body:last.text||'Naya message'});
+      new Notification('AsmatChat: '+last.from,{body:last.text||'New message'});
     window._lastId=last.id;}
   const pres=await api('/api/chat/presence?me='+me.username);online=pres.online;
   const typ=pres.typing.filter(u=>other==='all'||u===other);
@@ -224,7 +242,7 @@ async function loadMsgs(){if(!other)return;try{
     ${m.text?esc(m.text):''}${media}
     <small>${m.edited&&!m.deleted?'(edited) ':''}${tm(m.time)}
     ${mine?`<span class="${m.status==='read'?'read':''}">${m.status==='read'?'✓✓':'✓'}</span>`:''}</small></div>`;
-  }).join(''):'<div class="empty">Salam keh kar chat shuru karo 👋</div>';
+  }).join(''):'<div class="empty">Say hello to start chatting 👋</div>';
   if(atBottom)box.scrollTop=box.scrollHeight;
 }catch(e){}}
 window.msgMenu=id=>{const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
@@ -242,9 +260,9 @@ window.sheetAct=(act,id)=>{const m=msgs.find(x=>x.id===id);closeSheet();if(!m)re
   if(act==='reply'){replyTo={from:m.from,text:m.text||'[media]'};
     $('replyprev').textContent='Reply: '+replyTo.text;$('replybar').style.display='flex';$('text').focus();}
   else if(act==='copy'){navigator.clipboard&&navigator.clipboard.writeText(m.text||'');}
-  else if(act==='edit'){const t=prompt('Naya message:',m.text);
+  else if(act==='edit'){const t=prompt('New message:',m.text);
     if(t)post('/api/chat/edit',{id,me:me.username,text:t,token:me.token}).then(loadMsgs);}
-  else if(act==='delete'){if(confirm('Sab ke liye delete karoon?'))
+  else if(act==='delete'){if(confirm('Delete for everyone?'))
     post('/api/chat/delete',{id,me:me.username,token:me.token}).then(loadMsgs);}};
 $('cancelreply').onclick=()=>{replyTo=null;$('replybar').style.display='none';};
 async function sendMedia(media,mediaType,text=''){
@@ -282,7 +300,7 @@ $('micbtn').onclick=async()=>{try{
       r.readAsDataURL(new Blob(chunks,{type:'audio/webm'}));};
     rec.start();$('micbtn').classList.add('rec');$('micbtn').textContent='⏹️';
   }else{rec.stop();$('micbtn').classList.remove('rec');$('micbtn').textContent='🎤';}
-}catch(e){alert('Mic ki ijazat do');}};
+}catch(e){alert('Please allow microphone access');}};
 // ---- Audio/Video Call (WebRTC) ----
 let pc=null,localStream=null,partner=null,pending=null,sigSince=Date.now(),muted=false;
 const rtc={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
@@ -292,9 +310,9 @@ async function pollSignals(){if(!me)return;try{
   for(const s of sigs){sigSince=Math.max(sigSince,s.time);
     if(s.kind==='offer'){pending=s;partner=s.from;
       $('callmodal').style.display='flex';$('accept').style.display='block';
-      $('callstatus').textContent=s.from+' ki '+(s.data.isVideo?'video':'audio')+' call aa rahi hai...';}
+      $('callstatus').textContent=s.from+' is calling you ('+(s.data.isVideo?'video':'audio')+')...'';}
     else if(s.kind==='answer'&&pc){await pc.setRemoteDescription(s.data.answer);
-      $('callstatus').textContent=partner+' se call chal rahi hai';}
+      $('callstatus').textContent=partner+' call in progress';}
     else if(s.kind==='ice'&&pc&&s.data.candidate){
       try{await pc.addIceCandidate(s.data.candidate);}catch(e){}}
     else if(s.kind==='end'){hangUp(false);}}
@@ -311,21 +329,21 @@ async function startCall(isVideo){if(!other||other==='all')return;partner=other;
   try{await setupMedia(isVideo);makePC();
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
     $('callmodal').style.display='flex';$('accept').style.display='none';
-    $('callstatus').textContent=partner+' ko call ja rahi hai...';
+    $('callstatus').textContent=partner+' calling...';
     signal(partner,'offer',{offer,isVideo});
-  }catch(e){alert('Camera/mic ki ijazat do');}}
+  }catch(e){alert('Please allow camera/mic access');}}
 $('acall').onclick=()=>startCall(false);$('vcall').onclick=()=>startCall(true);
 $('accept').onclick=async()=>{if(!pending)return;
   try{await setupMedia(pending.data.isVideo);makePC();
     await pc.setRemoteDescription(pending.data.offer);
     const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
     $('accept').style.display='none';
-    $('callstatus').textContent=partner+' se call chal rahi hai';
+    $('callstatus').textContent=partner+' call in progress';
     signal(partner,'answer',{answer});pending=null;
-  }catch(e){alert('Camera/mic ki ijazat do');}};
+  }catch(e){alert('Please allow camera/mic access');}};
 $('mute').onclick=()=>{if(!localStream)return;muted=!muted;
   localStream.getAudioTracks().forEach(t=>t.enabled=!muted);
-  $('mute').textContent=muted?'Mic On':'Mic Band';};
+  $('mute').textContent=muted?'Unmute':'Mute';};
 function hangUp(notify){if(notify&&partner)signal(partner,'end',{});
   if(pc){pc.close();pc=null;}
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
