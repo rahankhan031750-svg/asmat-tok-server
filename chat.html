@@ -16,109 +16,225 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 #err{color:#ff6b6b;font-size:14px;min-height:18px;margin-top:8px}
 #main{flex:1;display:none;flex-direction:column;overflow:hidden}
 .row{display:flex;gap:12px;padding:13px 16px;align-items:center;cursor:pointer;border-bottom:1px solid #1f2c34}
-.row:active{background:#1f2c34}.av{width:48px;height:48px;border-radius:50%;background:#25d366;color:#052e16;
-display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex:none}
+.av{width:48px;height:48px;border-radius:50%;background:#25d366;color:#052e16;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex:none;position:relative}
+.dot{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#25d366;border:2px solid #0b141a}
 .row .t{flex:1;min-width:0}.row .n{font-weight:600}.row .l{color:#8696a0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .time{color:#8696a0;font-size:12px}
 #chat{flex:1;display:none;flex-direction:column;overflow:hidden}
-#msgs{flex:1;overflow-y:auto;padding:14px;background:#0b141a;
-background-image:radial-gradient(#16242e 1px,transparent 1px);background-size:22px 22px}
-.b{max-width:78%;padding:8px 11px;border-radius:10px;margin:4px 0;width:fit-content;word-wrap:break-word;font-size:15px;line-height:1.35}
+#msgs{flex:1;overflow-y:auto;padding:14px;background-image:radial-gradient(#16242e 1px,transparent 1px);background-size:22px 22px}
+.b{max-width:78%;padding:8px 11px;border-radius:10px;margin:4px 0;width:fit-content;word-wrap:break-word;font-size:15px;line-height:1.35;cursor:pointer}
 .me{background:#005c4b;margin-left:auto;border-top-right-radius:0}
 .them{background:#1f2c34;border-top-left-radius:0}
 .b small{display:block;text-align:right;color:#aebac1;font-size:11px;margin-top:2px}
-#sendbar{display:flex;gap:8px;padding:10px;background:#1f2c34;align-items:center}
-#sendbar input{margin:0;border-radius:24px;flex:1}
-#sendbar button{width:48px;height:48px;border-radius:50%;border:0;background:#25d366;font-size:20px;cursor:pointer;flex:none}
+.b img{max-width:230px;border-radius:8px;display:block}
+.b audio{max-width:230px;height:36px}
+.sender{font-size:12px;color:#53bdeb;font-weight:700}
+.quote{background:rgba(0,0,0,.25);border-left:3px solid #25d366;padding:5px 8px;border-radius:4px;font-size:12px;margin-bottom:5px;color:#d1d7db}
+.read{color:#53bdeb}
+#sendbar{display:flex;gap:6px;padding:10px;background:#1f2c34;align-items:center}
+#sendbar input{margin:0;border-radius:24px;flex:1;min-width:0}
+.ic{width:44px;height:44px;border-radius:50%;border:0;background:#2a3942;color:#fff;font-size:19px;cursor:pointer;flex:none}
+.ic.rec{background:#e53935}
+#send{background:#25d366;color:#052e16}
 .empty{text-align:center;color:#8696a0;padding:40px 20px;line-height:1.6}
 #search{padding:10px 14px;background:#111b21}#search input{margin:0;border-radius:24px}
+#replybar{display:none;background:#1d282f;padding:8px 14px;border-left:4px solid #25d366;justify-content:space-between;align-items:center;font-size:13px}
+#replybar button{background:none;border:0;color:#ff6b6b;font-size:17px;cursor:pointer}
+#typing{color:#25d366;font-size:13px;min-height:16px}
+#callmodal{display:none;position:fixed;inset:0;background:rgba(11,20,26,.97);z-index:99;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:16px}
+#callmodal video{background:#1f2c34;border-radius:12px}
+#remoteV{width:min(92vw,420px)}#localV{width:140px;border:2px solid #25d366}
+.callbtns{display:flex;gap:12px}.callbtns button{border:0;padding:13px 20px;border-radius:24px;font-weight:700;cursor:pointer}
 </style></head><body>
 <header><b>💬 AsmatChat</b><span id="who"></span><button id="logout" style="display:none">Logout</button></header>
-
 <div id="auth"><div class="card">
 <h1>AsmatChat</h1><p id="sub">Account banao aur doston se chat karo</p>
 <input id="name" placeholder="Tumhara naam (masalan Asmat)">
 <input id="user" placeholder="Username (masalan asmat)" autocapitalize="none">
 <input id="pass" type="password" placeholder="Password">
-<div id="err"></div>
-<button class="btn" id="go">Account Banao</button>
+<div id="err"></div><button class="btn" id="go">Account Banao</button>
 <button class="link" id="toggle">Pehle se account hai? Login karo</button>
 </div></div>
-
 <div id="main">
 <div id="search"><input id="q" placeholder="🔍 Dost ka username search karo"></div>
-<div id="list" style="flex:1;overflow-y:auto"></div>
-</div>
-
+<div id="list" style="flex:1;overflow-y:auto"></div></div>
 <div id="chat">
 <div class="row" style="background:#1f2c34;cursor:default">
 <button id="back" style="background:none;border:0;color:#fff;font-size:22px;cursor:pointer">←</button>
-<div class="av" id="cav">A</div><div class="t"><div class="n" id="cname"></div>
-<div class="l" id="cuser"></div></div></div>
+<div class="av" id="cav">A</div>
+<div class="t"><div class="n" id="cname"></div><div id="typing"></div></div>
+<button class="ic" id="acall" title="Audio call">📞</button>
+<button class="ic" id="vcall" title="Video call">📹</button></div>
 <div id="msgs"></div>
-<div id="sendbar"><input id="text" placeholder="Message likho...">
-<button id="send">➤</button></div>
-</div>
-
+<div id="replybar"><span id="replyprev"></span><button id="cancelreply">✕</button></div>
+<div id="sendbar">
+<input type="file" id="imgin" accept="image/*" style="display:none">
+<button class="ic" id="imgbtn">📷</button>
+<button class="ic" id="micbtn">🎤</button>
+<input id="text" placeholder="Message likho...">
+<button class="ic" id="send">➤</button></div></div>
+<div id="callmodal">
+<h3 id="callstatus">Call...</h3>
+<video id="remoteV" autoplay playsinline></video>
+<video id="localV" autoplay playsinline muted></video>
+<div class="callbtns">
+<button id="accept" style="display:none;background:#25d366">Call Uthao</button>
+<button id="mute" style="background:#2a3942;color:#fff">Mic Band</button>
+<button id="hang" style="background:#e53935;color:#fff">Call Kato</button>
+</div></div>
 <script>
 const API='https://asmat-tok-server.netlify.app';
 let me=JSON.parse(localStorage.getItem('chat_me')||'null');
-let mode='register', other=null, timer=null;
+let mode='register',other=null,otherName='',timer=null,replyTo=null,msgs=[],online=[];
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 async function api(path,opts){const r=await fetch(API+path,opts);const j=await r.json();
   if(!r.ok)throw new Error(j.error||'Masla ho gaya');return j;}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 $('toggle').onclick=()=>{mode=mode==='register'?'login':'register';
   $('name').style.display=mode==='register'?'block':'none';
   $('go').textContent=mode==='register'?'Account Banao':'Login';
-  $('toggle').textContent=mode==='register'?'Pehle se account hai? Login karo':'Naya account banao';
-  $('sub').textContent=mode==='register'?'Account banao aur doston se chat karo':'Apne account me login karo';};
+  $('toggle').textContent=mode==='register'?'Pehle se account hai? Login karo':'Naya account banao';};
 $('go').onclick=async()=>{try{$('err').textContent='';
-  const j=await api('/api/chat/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:$('name').value,username:$('user').value,password:$('pass').value})});
-  me=j;localStorage.setItem('chat_me',JSON.stringify(me));showMain();
+  me=await post('/api/chat/'+mode,{name:$('name').value,username:$('user').value,password:$('pass').value});
+  localStorage.setItem('chat_me',JSON.stringify(me));showMain();
 }catch(e){$('err').textContent=e.message;}};
 $('logout').onclick=()=>{localStorage.removeItem('chat_me');location.reload();};
 function showMain(){$('auth').style.display='none';$('chat').style.display='none';
   $('main').style.display='flex';$('logout').style.display='block';
-  $('who').textContent='@'+me.username;loadList();
-  clearInterval(timer);timer=setInterval(()=>{if(!other)loadList();},4000);}
+  $('who').textContent='@'+me.username;other=null;loadList();pollSignals();
+  clearInterval(timer);timer=setInterval(()=>{if(!other)loadList();pollSignals();},3500);}
 async function loadList(){try{
-  const q=$('q').value.trim().toLowerCase();
-  let rows;
+  const pres=await api('/api/chat/presence?me='+me.username);online=pres.online;
+  const q=$('q').value.trim().toLowerCase();let rows;
   if(q){const users=await api('/api/chat/users?me='+me.username);
     rows=users.filter(u=>u.username.includes(q)||u.name.toLowerCase().includes(q))
       .map(u=>({username:u.username,name:u.name,last:'Chat shuru karo',time:0}));}
-  else rows=await api('/api/chat/inbox?me='+me.username);
-  $('list').innerHTML=rows.length?rows.map(r=>
-    `<div class="row" onclick="openChat('${r.username}','${esc(r.name)}')">
-     <div class="av">${esc(r.name[0].toUpperCase())}</div>
-     <div class="t"><div class="n">${esc(r.name)}</div>
-     <div class="l">${r.mine?'✓✓ ':''}${esc(r.last||'')}</div></div>
-     <div class="time">${r.time?tm(r.time):''}</div></div>`).join('')
-    :'<div class="empty">Abhi koi chat nahi hai.<br>Upar dost ka username search karke<br>chat shuru karo 💬</div>';
+  else{rows=await api('/api/chat/inbox?me='+me.username);
+    if(!rows.find(r=>r.username==='all'))
+      rows.unshift({username:'all',name:'Group Chat (Sab)',last:'Sab ke sath chat',time:0});}
+  $('list').innerHTML=rows.map(r=>
+   `<div class="row" onclick="openChat('${r.username}','${esc(r.name)}')">
+    <div class="av">${r.username==='all'?'🌐':esc(r.name[0].toUpperCase())}
+    ${online.includes(r.username)?'<span class="dot"></span>':''}</div>
+    <div class="t"><div class="n">${esc(r.name)}</div>
+    <div class="l">${r.mine?'✓✓ ':''}${esc(r.last||'')}</div></div>
+    <div class="time">${r.time?tm(r.time):''}</div></div>`).join('');
 }catch(e){}}
 $('q').oninput=loadList;
-window.openChat=(u,n)=>{other=u;$('main').style.display='none';$('chat').style.display='flex';
-  $('cname').textContent=n;$('cuser').textContent='@'+u;$('cav').textContent=n[0].toUpperCase();
-  loadMsgs();clearInterval(timer);timer=setInterval(loadMsgs,2500);};
-$('back').onclick=()=>{other=null;showMain();};
+window.openChat=(u,n)=>{other=u;otherName=n;$('main').style.display='none';
+  $('chat').style.display='flex';$('cname').textContent=n;
+  $('cav').textContent=u==='all'?'🌐':n[0].toUpperCase();
+  $('acall').style.display=$('vcall').style.display=u==='all'?'none':'block';
+  loadMsgs();clearInterval(timer);
+  timer=setInterval(()=>{loadMsgs();pollSignals();},2500);};
+$('back').onclick=showMain;
 async function loadMsgs(){if(!other)return;try{
-  const ms=await api(`/api/chat/messages?me=${me.username}&other=${other}`);
-  const box=$('msgs');const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
-  box.innerHTML=ms.length?ms.map(m=>
-    `<div class="b ${m.from===me.username?'me':'them'}">${esc(m.text)}
-     <small>${tm(m.time)}${m.from===me.username?' ✓✓':''}</small></div>`).join('')
-    :'<div class="empty">Salam keh kar chat shuru karo 👋</div>';
+  msgs=await api(`/api/chat/messages?me=${me.username}&other=${other}`);
+  const pres=await api('/api/chat/presence?me='+me.username);online=pres.online;
+  const typ=pres.typing.filter(u=>other==='all'||u===other);
+  $('typing').textContent=typ.length?typ.join(', ')+' typing...':
+    (other!=='all'?(online.includes(other)?'online':''):'');
+  const box=$('msgs');const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
+  box.innerHTML=msgs.length?msgs.map(m=>{
+    const mine=m.from===me.username;
+    const media=m.mediaType==='image'?`<img src="${m.media}">`:
+      m.mediaType==='audio'?`<audio controls src="${m.media}"></audio>`:'';
+    return `<div class="b ${mine?'me':'them'}" onclick="msgMenu('${m.id}')">
+    ${other==='all'&&!mine?`<div class="sender">${esc(m.from)}</div>`:''}
+    ${m.replyTo?`<div class="quote"><b>${esc(m.replyTo.from)}:</b> ${esc(m.replyTo.text)}</div>`:''}
+    ${m.text?esc(m.text):''}${media}
+    <small>${m.edited&&!m.deleted?'(edited) ':''}${tm(m.time)}
+    ${mine?`<span class="${m.status==='read'?'read':''}">${m.status==='read'?'✓✓':'✓'}</span>`:''}</small></div>`;
+  }).join(''):'<div class="empty">Salam keh kar chat shuru karo 👋</div>';
   if(atBottom)box.scrollTop=box.scrollHeight;
 }catch(e){}}
-async function send(){const t=$('text').value.trim();if(!t||!other)return;
-  $('text').value='';
-  try{await api('/api/chat/send',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({from:me.username,to:other,text:t})});loadMsgs();}
-  catch(e){alert(e.message);}}
-$('send').onclick=send;
-$('text').onkeydown=e=>{if(e.key==='Enter')send();};
+window.msgMenu=id=>{const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
+  const mine=m.from===me.username;
+  const choice=prompt('1 = Reply'+(mine?'\n2 = Edit\n3 = Delete for everyone':'')+'\nNumber likho:');
+  if(choice==='1'){replyTo={from:m.from,text:m.text||'[media]'};
+    $('replyprev').textContent='Reply: '+replyTo.text;$('replybar').style.display='flex';$('text').focus();}
+  else if(choice==='2'&&mine){const t=prompt('Naya message:',m.text);
+    if(t)post('/api/chat/edit',{id,me:me.username,text:t}).then(loadMsgs);}
+  else if(choice==='3'&&mine){if(confirm('Sab ke liye delete karoon?'))
+    post('/api/chat/delete',{id,me:me.username}).then(loadMsgs);}};
+$('cancelreply').onclick=()=>{replyTo=null;$('replybar').style.display='none';};
+async function sendMedia(media,mediaType,text=''){
+  await post('/api/chat/send',{from:me.username,to:other,text,media,mediaType,replyTo});
+  replyTo=null;$('replybar').style.display='none';loadMsgs();}
+async function send(){const t=$('text').value.trim();if(!t||!other)return;$('text').value='';
+  try{await sendMedia(null,null,t);}catch(e){alert(e.message);}}
+$('send').onclick=send;$('text').onkeydown=e=>{if(e.key==='Enter')send();};
+let typeT;$('text').oninput=()=>{clearTimeout(typeT);
+  typeT=setTimeout(()=>post('/api/chat/typing',{me:me.username,to:other}).catch(()=>{}),300);};
+$('imgbtn').onclick=()=>$('imgin').click();
+$('imgin').onchange=()=>{const f=$('imgin').files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');
+    const s=Math.min(1,700/img.width);c.width=img.width*s;c.height=img.height*s;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    sendMedia(c.toDataURL('image/jpeg',0.72),'image').catch(e=>alert(e.message));};
+  img.src=URL.createObjectURL(f);};
+let rec=null,chunks=[];
+$('micbtn').onclick=async()=>{try{
+  if(!rec||rec.state==='inactive'){
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    rec=new MediaRecorder(stream);chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());
+      const r=new FileReader();
+      r.onload=()=>sendMedia(r.result,'audio').catch(e=>alert(e.message));
+      r.readAsDataURL(new Blob(chunks,{type:'audio/webm'}));};
+    rec.start();$('micbtn').classList.add('rec');$('micbtn').textContent='⏹️';
+  }else{rec.stop();$('micbtn').classList.remove('rec');$('micbtn').textContent='🎤';}
+}catch(e){alert('Mic ki ijazat do');}};
+// ---- Audio/Video Call (WebRTC) ----
+let pc=null,localStream=null,partner=null,pending=null,sigSince=Date.now(),muted=false;
+const rtc={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const signal=(to,kind,data)=>post('/api/chat/signal',{from:me.username,to,kind,data}).catch(()=>{});
+async function pollSignals(){if(!me)return;try{
+  const sigs=await api(`/api/chat/signals?me=${me.username}&since=${sigSince}`);
+  for(const s of sigs){sigSince=Math.max(sigSince,s.time);
+    if(s.kind==='offer'){pending=s;partner=s.from;
+      $('callmodal').style.display='flex';$('accept').style.display='block';
+      $('callstatus').textContent=s.from+' ki '+(s.data.isVideo?'video':'audio')+' call aa rahi hai...';}
+    else if(s.kind==='answer'&&pc){await pc.setRemoteDescription(s.data.answer);
+      $('callstatus').textContent=partner+' se call chal rahi hai';}
+    else if(s.kind==='ice'&&pc&&s.data.candidate){
+      try{await pc.addIceCandidate(s.data.candidate);}catch(e){}}
+    else if(s.kind==='end'){hangUp(false);}}
+}catch(e){}}
+async function setupMedia(isVideo){
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:isVideo});
+  $('localV').srcObject=localStream;
+  $('localV').style.display=$('remoteV').style.display=isVideo?'block':'none';}
+function makePC(){pc=new RTCPeerConnection(rtc);
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.ontrack=e=>{$('remoteV').srcObject=e.streams[0];};
+  pc.onicecandidate=e=>{if(e.candidate)signal(partner,'ice',{candidate:e.candidate});};}
+async function startCall(isVideo){if(!other||other==='all')return;partner=other;
+  try{await setupMedia(isVideo);makePC();
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    $('callmodal').style.display='flex';$('accept').style.display='none';
+    $('callstatus').textContent=partner+' ko call ja rahi hai...';
+    signal(partner,'offer',{offer,isVideo});
+  }catch(e){alert('Camera/mic ki ijazat do');}}
+$('acall').onclick=()=>startCall(false);$('vcall').onclick=()=>startCall(true);
+$('accept').onclick=async()=>{if(!pending)return;
+  try{await setupMedia(pending.data.isVideo);makePC();
+    await pc.setRemoteDescription(pending.data.offer);
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    $('accept').style.display='none';
+    $('callstatus').textContent=partner+' se call chal rahi hai';
+    signal(partner,'answer',{answer});pending=null;
+  }catch(e){alert('Camera/mic ki ijazat do');}};
+$('mute').onclick=()=>{if(!localStream)return;muted=!muted;
+  localStream.getAudioTracks().forEach(t=>t.enabled=!muted);
+  $('mute').textContent=muted?'Mic On':'Mic Band';};
+function hangUp(notify){if(notify&&partner)signal(partner,'end',{});
+  if(pc){pc.close();pc=null;}
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+  partner=null;pending=null;$('callmodal').style.display='none';}
+$('hang').onclick=()=>hangUp(true);
 if(me)showMain();
 </script></body></html>
