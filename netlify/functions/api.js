@@ -22,7 +22,7 @@ async function save(db) {
   mem.posts=db.posts; mem.likes=db.likes; mem.comments=db.comments; mem.users=db.users||{}; mem.messages=db.messages||[];
   if (!U || !T) return;
   try { await redis(['SET', 'asmat_db',
-    JSON.stringify({ posts: db.posts, likes: db.likes, comments: db.comments, users: db.users||{}, messages: db.messages||[] })]); } catch (e) {}
+    JSON.stringify({ posts: db.posts, likes: db.likes, comments: db.comments, users: db.users||{}, messages: db.messages||[], typing: db.typing||{}, signals: db.signals||[] })]); } catch (e) {}
 }
 const J = (code, obj) => ({ statusCode: code,
   headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*',
@@ -85,27 +85,74 @@ exports.handler = async (event) => {
     }
     if (path === '/api/chat/send' && event.httpMethod === 'POST') {
       const from = String(body.from||'').toLowerCase(), to = String(body.to||'').toLowerCase();
-      if (!db.users[from] || !db.users[to] || !body.text) return J(400, { error: 'Message nahi gaya' });
+      if (!db.users[from] || (to!=='all' && !db.users[to]) || (!body.text && !body.media)) return J(400, { error: 'Message nahi gaya' });
+      if (body.media && String(body.media).length > 900000) return J(400, { error: 'File bohat bari hai, choti photo/voice bhejo' });
       const m = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-                  from, to, text: String(body.text).slice(0,2000), time: Date.now() };
+                  from, to, text: String(body.text||'').slice(0,2000), time: Date.now(),
+                  replyTo: body.replyTo || null, media: body.media || null,
+                  mediaType: body.mediaType || null, edited: false, deleted: false, status: 'delivered' };
       db.messages.push(m); if (db.messages.length > 5000) db.messages = db.messages.slice(-5000);
       db.users[from].seen = Date.now(); await save(db);
       return J(200, m);
     }
     if (path === '/api/chat/messages' && event.httpMethod === 'GET') {
       const me = q.me || '', other = q.other || '';
+      let changed=false;
+      for (const m of db.messages) if (m.to===me && m.from===other && m.status!=='read'){m.status='read';changed=true;}
+      if (changed) await save(db);
+      if (other==='all') return J(200, db.messages.filter(m=>m.to==='all').slice(-200));
       return J(200, db.messages.filter(m =>
         (m.from===me && m.to===other) || (m.from===other && m.to===me)).slice(-200));
     }
     if (path === '/api/chat/inbox' && event.httpMethod === 'GET') {
       const me = q.me || ''; const last = {};
       for (const m of db.messages) {
-        const other = m.from===me ? m.to : (m.to===me ? m.from : null);
+        const other = m.to==='all' ? 'all' : (m.from===me ? m.to : (m.to===me ? m.from : null));
         if (other) last[other] = m;
       }
       return J(200, Object.keys(last).map(u => ({ username: u,
-        name: (db.users[u]||{}).name || u, last: last[u].text, time: last[u].time,
+        name: u==='all' ? 'Group Chat (Sab)' : ((db.users[u]||{}).name || u), last: last[u].text, time: last[u].time,
         mine: last[u].from===me })).sort((a,b)=>b.time-a.time));
+    }
+
+    if (path === '/api/chat/edit' && event.httpMethod === 'POST') {
+      const m = db.messages.find(x=>x.id===body.id);
+      if (!m || m.from!==body.me || m.deleted) return J(400,{error:'Edit nahi hua'});
+      m.text = String(body.text||'').slice(0,2000); m.edited = true; await save(db);
+      return J(200,m);
+    }
+    if (path === '/api/chat/delete' && event.httpMethod === 'POST') {
+      const m = db.messages.find(x=>x.id===body.id);
+      if (!m || m.from!==body.me) return J(400,{error:'Delete nahi hua'});
+      m.text='🚫 Ye message delete kar diya gaya'; m.media=null; m.deleted=true; await save(db);
+      return J(200,m);
+    }
+    if (path === '/api/chat/typing' && event.httpMethod === 'POST') {
+      db.typing = db.typing || {};
+      db.typing[body.me] = { to: body.to, time: Date.now() };
+      if (db.users[body.me]) db.users[body.me].seen = Date.now();
+      await save(db); return J(200,{ok:true});
+    }
+    if (path === '/api/chat/presence' && event.httpMethod === 'GET') {
+      db.typing = db.typing || {};
+      if (db.users[q.me]) { db.users[q.me].seen = Date.now(); }
+      const typing = Object.keys(db.typing).filter(u=>u!==q.me &&
+        (db.typing[u].to===q.me || db.typing[u].to==='all') && Date.now()-db.typing[u].time<4000);
+      await save(db);
+      return J(200,{ typing,
+        online: Object.keys(db.users).filter(u=>Date.now()-(db.users[u].seen||0)<30000) });
+    }
+    if (path === '/api/chat/signal' && event.httpMethod === 'POST') {
+      db.signals = db.signals || [];
+      db.signals.push({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+        from: body.from, to: body.to, kind: body.kind, data: body.data, time: Date.now() });
+      db.signals = db.signals.filter(x=>Date.now()-x.time<120000).slice(-100);
+      await save(db); return J(200,{ok:true});
+    }
+    if (path === '/api/chat/signals' && event.httpMethod === 'GET') {
+      db.signals = db.signals || [];
+      const mine = db.signals.filter(x=>x.to===q.me && x.time>Number(q.since||0));
+      return J(200,mine);
     }
   }
   if (path.startsWith('/videos/')) {
