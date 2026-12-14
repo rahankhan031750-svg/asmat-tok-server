@@ -2,6 +2,9 @@
 global.__db = global.__db || { posts: [], likes: {}, comments: {}, videos: {}, users: {}, messages: [] };
 const crypto = require('crypto');
 const hash = x => crypto.createHash('sha256').update(String(x)).digest('hex');
+const SECRET = process.env.CHAT_SECRET || 'asmat-chat-secret-change-me';
+const makeToken = u => u + '.' + crypto.createHmac('sha256', SECRET).update(u).digest('hex').slice(0,32);
+const checkToken = (u,t) => !!u && t === makeToken(u);
 const mem = global.__db;
 const U = process.env.UPSTASH_REDIS_REST_URL, T = process.env.UPSTASH_REDIS_REST_TOKEN;
 async function redis(cmd) {
@@ -69,14 +72,14 @@ exports.handler = async (event) => {
       if (db.users[u]) return J(400, { error: 'Ye username pehle se hai, login karo' });
       db.users[u] = { name: body.name || u, pass: hash(body.password), time: Date.now(), seen: Date.now() };
       await save(db);
-      return J(200, { ok: true, username: u, name: db.users[u].name });
+      return J(200, { ok: true, username: u, name: db.users[u].name, token: makeToken(u) });
     }
     if (path === '/api/chat/login' && event.httpMethod === 'POST') {
       const u = String(body.username||'').toLowerCase().trim();
       if (!db.users[u] || db.users[u].pass !== hash(body.password||''))
         return J(401, { error: 'Username ya password ghalat hai' });
       db.users[u].seen = Date.now(); await save(db);
-      return J(200, { ok: true, username: u, name: db.users[u].name });
+      return J(200, { ok: true, username: u, name: db.users[u].name, token: makeToken(u) });
     }
     if (path === '/api/chat/users' && event.httpMethod === 'GET') {
       const me = q.me || '';
@@ -85,12 +88,14 @@ exports.handler = async (event) => {
     }
     if (path === '/api/chat/send' && event.httpMethod === 'POST') {
       const from = String(body.from||'').toLowerCase(), to = String(body.to||'').toLowerCase();
-      if (!db.users[from] || (to!=='all' && !db.users[to]) || (!body.text && !body.media)) return J(400, { error: 'Message nahi gaya' });
+      if (!checkToken(from, body.token)) return J(401,{error:'Login dobara karo'});
+      if (!db.users[from] || (to!=='all' && !db.users[to]) || (!body.text && !body.media && !body.e2ee)) return J(400, { error: 'Message nahi gaya' });
       if (body.media && String(body.media).length > 900000) return J(400, { error: 'File bohat bari hai, choti photo/voice bhejo' });
       const m = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
                   from, to, text: String(body.text||'').slice(0,2000), time: Date.now(),
                   replyTo: body.replyTo || null, media: body.media || null,
-                  mediaType: body.mediaType || null, edited: false, deleted: false, status: 'delivered' };
+                  mediaType: body.mediaType || null, edited: false, deleted: false, status: 'delivered',
+                  e2ee: body.e2ee || null, expiresAt: body.ttl ? Date.now()+Number(body.ttl)*1000 : null };
       db.messages.push(m); if (db.messages.length > 5000) db.messages = db.messages.slice(-5000);
       db.users[from].seen = Date.now(); await save(db);
       return J(200, m);
@@ -98,6 +103,8 @@ exports.handler = async (event) => {
     if (path === '/api/chat/messages' && event.httpMethod === 'GET') {
       const me = q.me || '', other = q.other || '';
       let changed=false;
+      for (const m of db.messages) if (m.expiresAt && Date.now()>m.expiresAt && !m.deleted){
+        m.text='⏳ Waqt khatam, message mit gaya'; m.media=null; m.e2ee=null; m.deleted=true; changed=true;}
       for (const m of db.messages) if (m.to===me && m.from===other && m.status!=='read'){m.status='read';changed=true;}
       if (changed) await save(db);
       if (other==='all') return J(200, db.messages.filter(m=>m.to==='all').slice(-200));
@@ -115,14 +122,25 @@ exports.handler = async (event) => {
         mine: last[u].from===me })).sort((a,b)=>b.time-a.time));
     }
 
+
+    if (path === '/api/chat/pubkey' && event.httpMethod === 'POST') {
+      if (!checkToken(body.me,body.token)) return J(401,{error:'Login dobara karo'});
+      if (db.users[body.me]) db.users[body.me].pubkey = body.pubkey;
+      await save(db); return J(200,{ok:true});
+    }
+    if (path === '/api/chat/pubkey' && event.httpMethod === 'GET') {
+      return J(200,{ pubkey: (db.users[q.user]||{}).pubkey || null });
+    }
     if (path === '/api/chat/edit' && event.httpMethod === 'POST') {
       const m = db.messages.find(x=>x.id===body.id);
+      if (!checkToken(body.me,body.token)) return J(401,{error:'Login dobara karo'});
       if (!m || m.from!==body.me || m.deleted) return J(400,{error:'Edit nahi hua'});
       m.text = String(body.text||'').slice(0,2000); m.edited = true; await save(db);
       return J(200,m);
     }
     if (path === '/api/chat/delete' && event.httpMethod === 'POST') {
       const m = db.messages.find(x=>x.id===body.id);
+      if (!checkToken(body.me,body.token)) return J(401,{error:'Login dobara karo'});
       if (!m || m.from!==body.me) return J(400,{error:'Delete nahi hua'});
       m.text='🚫 Ye message delete kar diya gaya'; m.media=null; m.deleted=true; await save(db);
       return J(200,m);
