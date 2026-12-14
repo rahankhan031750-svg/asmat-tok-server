@@ -368,4 +368,8 @@ async function decryptText(e){
   return new TextDecoder().decode(pt);}
 
 if(me){showMain();initE2EE();}
+</script><script>
+setInterval(()=>{document.querySelectorAll('div,a,span').forEach(e=>{
+  if(e.children.length<3 && /Powered by\s*Netlify/i.test(e.textContent||''))
+    e.style.display='none';});},500);
 </script></body></html>
