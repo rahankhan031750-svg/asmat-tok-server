@@ -1,0 +1,8 @@
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+[[redirects]]
+  from = "/videos/*"
+  to = "/.netlify/functions/api/videos/:splat"
+  status = 200
