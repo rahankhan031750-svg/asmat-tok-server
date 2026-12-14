@@ -148,7 +148,8 @@ async function loadList(){try{
   const users=await api('/api/chat/users?me='+me.username);
   users.forEach(u=>names[u.username]=u.name);
   const q=$('q').value.trim().toLowerCase();
-  const match=u=>!q||u.username.includes(q)||u.name.toLowerCase().includes(q);
+  const qd=q.replace(/\D/g,'').replace(/^0+/,'');
+  const match=u=>!q||(qd&&u.username.includes(qd))||u.name.toLowerCase().includes(q);
   const row=(u,name,last,time,mine)=>`<div class="row" onclick="openChat('${u}')">
     <div class="av">${u==='all'?'🌐':esc((name||u)[0].toUpperCase())}
     ${online.includes(u)?'<span class="dot"></span>':''}</div>
