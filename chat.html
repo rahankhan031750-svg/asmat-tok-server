@@ -45,19 +45,41 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 #callmodal video{background:#1f2c34;border-radius:12px}
 #remoteV{width:min(92vw,420px)}#localV{width:140px;border:2px solid #25d366}
 .callbtns{display:flex;gap:12px}.callbtns button{border:0;padding:13px 20px;border-radius:24px;font-weight:700;cursor:pointer}
+
+#tabs{display:flex;background:#1f2c34;border-top:1px solid #2a3942}
+#tabs button{flex:1;background:none;border:0;color:#8696a0;padding:9px 0 11px;font-size:12px;cursor:pointer}
+#tabs button span{display:block;font-size:20px}
+#tabs button.on{color:#25d366}
+.sec{padding:14px 16px 4px;color:#25d366;font-size:13px;font-weight:700;letter-spacing:.4px}
+.callbtns2{margin-left:auto;display:flex;gap:8px}
+#sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:98;align-items:flex-end}
+#sheet .box{background:#1f2c34;width:100%;border-radius:18px 18px 0 0;padding:10px 0 18px}
+#sheet button{display:block;width:100%;background:none;border:0;color:#e9edef;text-align:left;padding:15px 22px;font-size:16px;cursor:pointer}
+#sheet button.danger{color:#ff6b6b}
+#emojis{display:none;background:#1d282f;padding:10px 12px;font-size:24px;line-height:1.9}
+#emojis span{cursor:pointer;padding:2px}
+.prof{text-align:center;padding:34px 20px}
+.prof .av{width:96px;height:96px;font-size:42px;margin:0 auto 14px}
+.invite{background:#005c4b;border-radius:14px;padding:16px;margin:16px;text-align:center;line-height:1.5}
 </style></head><body>
-<header><b>💬 AsmatChat</b><span id="who"></span><button id="logout" style="display:none">Logout</button></header>
+<header><b>💬 AsmatChat</b><span id="who"></span><button id="invite" style="display:none">➕ Dost bulao</button><button id="logout" style="display:none">Logout</button></header>
 <div id="auth"><div class="card">
 <h1>AsmatChat</h1><p id="sub">Account banao aur doston se chat karo</p>
 <input id="name" placeholder="Tumhara naam (masalan Asmat)">
 <input id="user" placeholder="Username (masalan asmat)" autocapitalize="none">
 <input id="pass" type="password" placeholder="Password">
-<div id="err"></div><button class="btn" id="go">Account Banao</button>
+<p style="text-align:left;line-height:1.9">💬 Chat &nbsp; 👥 Group &nbsp; 📷 Photo<br>🎤 Voice note &nbsp; 📞 Audio call &nbsp; 📹 Video call</p><div id="err"></div><button class="btn" id="go">Account Banao</button>
 <button class="link" id="toggle">Pehle se account hai? Login karo</button>
 </div></div>
 <div id="main">
 <div id="search"><input id="q" placeholder="🔍 Dost ka username search karo"></div>
-<div id="list" style="flex:1;overflow-y:auto"></div></div>
+<div id="list" style="flex:1;overflow-y:auto"></div>
+<div id="tabs">
+<button data-tab="chats" class="on"><span>💬</span>Chats</button>
+<button data-tab="people"><span>👥</span>Log</button>
+<button data-tab="calls"><span>📞</span>Calls</button>
+<button data-tab="profile"><span>👤</span>Profile</button>
+</div></div>
 <div id="chat">
 <div class="row" style="background:#1f2c34;cursor:default">
 <button id="back" style="background:none;border:0;color:#fff;font-size:22px;cursor:pointer">←</button>
@@ -65,14 +87,19 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 <div class="t"><div class="n" id="cname"></div><div id="typing"></div></div>
 <button class="ic" id="acall" title="Audio call">📞</button>
 <button class="ic" id="vcall" title="Video call">📹</button></div>
-<div id="msgs"></div>
+<div style="padding:8px 12px;background:#111b21"><input id="msearch" placeholder="🔍 Is chat me search karo" style="margin:0;border-radius:24px"></div><div id="msgs"></div>
 <div id="replybar"><span id="replyprev"></span><button id="cancelreply">✕</button></div>
+<div id="emojis"></div>
 <div id="sendbar">
+<button class="ic" id="emojibtn">😀</button>
 <input type="file" id="imgin" accept="image/*" style="display:none">
 <button class="ic" id="imgbtn">📷</button>
 <button class="ic" id="micbtn">🎤</button>
+<select id="ttl" style="background:#2a3942;color:#fff;border:0;border-radius:20px;padding:10px 4px">
+<option value="0">♾️</option><option value="10">10s</option><option value="60">1m</option><option value="3600">1h</option></select>
 <input id="text" placeholder="Message likho...">
 <button class="ic" id="send">➤</button></div></div>
+<div id="sheet"><div class="box" id="sheetbox"></div></div>
 <div id="callmodal">
 <h3 id="callstatus">Call...</h3>
 <video id="remoteV" autoplay playsinline></video>
@@ -85,7 +112,7 @@ input{width:100%;padding:13px;border-radius:10px;border:0;background:#2a3942;col
 <script>
 const API='https://asmat-tok-server.netlify.app';
 let me=JSON.parse(localStorage.getItem('chat_me')||'null');
-let mode='register',other=null,otherName='',timer=null,replyTo=null,msgs=[],online=[];
+let mode='register',other=null,otherName='',timer=null,replyTo=null,msgs=[],online=[],tab='chats',names={all:'Group Chat (Sab)'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -98,32 +125,74 @@ $('toggle').onclick=()=>{mode=mode==='register'?'login':'register';
   $('toggle').textContent=mode==='register'?'Pehle se account hai? Login karo':'Naya account banao';};
 $('go').onclick=async()=>{try{$('err').textContent='';
   me=await post('/api/chat/'+mode,{name:$('name').value,username:$('user').value,password:$('pass').value});
-  localStorage.setItem('chat_me',JSON.stringify(me));showMain();
+  localStorage.setItem('chat_me',JSON.stringify(me));showMain();initE2EE();
 }catch(e){$('err').textContent=e.message;}};
 $('logout').onclick=()=>{localStorage.removeItem('chat_me');location.reload();};
 function showMain(){$('auth').style.display='none';$('chat').style.display='none';
   $('main').style.display='flex';$('logout').style.display='block';
-  $('who').textContent='@'+me.username;other=null;loadList();pollSignals();
+  $('who').textContent='@'+me.username;$('invite').style.display='block';other=null;loadList();pollSignals();
   clearInterval(timer);timer=setInterval(()=>{if(!other)loadList();pollSignals();},3500);}
 async function loadList(){try{
   const pres=await api('/api/chat/presence?me='+me.username);online=pres.online;
-  const q=$('q').value.trim().toLowerCase();let rows;
-  if(q){const users=await api('/api/chat/users?me='+me.username);
-    rows=users.filter(u=>u.username.includes(q)||u.name.toLowerCase().includes(q))
-      .map(u=>({username:u.username,name:u.name,last:'Chat shuru karo',time:0}));}
-  else{rows=await api('/api/chat/inbox?me='+me.username);
+  const users=await api('/api/chat/users?me='+me.username);
+  users.forEach(u=>names[u.username]=u.name);
+  const q=$('q').value.trim().toLowerCase();
+  const match=u=>!q||u.username.includes(q)||u.name.toLowerCase().includes(q);
+  const row=(u,name,last,time,mine)=>`<div class="row" onclick="openChat('${u}')">
+    <div class="av">${u==='all'?'🌐':esc((name||u)[0].toUpperCase())}
+    ${online.includes(u)?'<span class="dot"></span>':''}</div>
+    <div class="t"><div class="n">${esc(name)}</div>
+    <div class="l">${mine?'✓✓ ':''}${esc(last||'')}</div></div>
+    <div class="time">${time?tm(time):''}</div></div>`;
+  let html='';
+  if(tab==='profile'){
+    html=`<div class="prof"><div class="av">${esc(me.name[0].toUpperCase())}</div>
+    <h2>${esc(me.name)}</h2><p style="color:#8696a0;margin-top:4px">@${esc(me.username)}</p></div>
+    <div class="invite">👋 <b>Doston ko bulao</b><br>Link bhejo, wo account bana kar tum se chat, voice note aur call kar sakenge.<br>
+    <button class="btn" onclick="invite()">Link Share Karo</button></div>
+    <div class="empty">AsmatChat v2.1<br>Chat • Group • Photo • Voice • Audio/Video Call</div>`;
+  }else if(tab==='calls'){
+    const list=users.filter(match);
+    html='<div class="sec">CALL KARO</div>'+(list.length?list.map(u=>
+     `<div class="row"><div class="av">${esc(u.name[0].toUpperCase())}${online.includes(u.username)?'<span class="dot"></span>':''}</div>
+      <div class="t"><div class="n">${esc(u.name)}</div><div class="l">${online.includes(u.username)?'online':'offline'}</div></div>
+      <div class="callbtns2"><button class="ic" onclick="callUser('${u.username}',false)">📞</button>
+      <button class="ic" onclick="callUser('${u.username}',true)">📹</button></div></div>`).join('')
+     :'<div class="empty">Abhi koi dost nahi hai.<br>Upar <b>Dost bulao</b> se link bhejo 👋</div>');
+  }else if(tab==='people'){
+    const list=users.filter(match);
+    html='<div class="sec">SAB LOG ('+list.length+')</div>'+(list.length?list.map(u=>
+      row(u.username,u.name,online.includes(u.username)?'online hai — chat shuru karo':'Chat shuru karo',0)).join('')
+      :'<div class="empty">Abhi koi aur account nahi bana.<br>Upar <b>Dost bulao</b> se link bhejo, dost account banayega to yahan nazar aayega 👋</div>');
+  }else{
+    let rows=await api('/api/chat/inbox?me='+me.username);
+    rows.forEach(r=>names[r.username]=r.name);
     if(!rows.find(r=>r.username==='all'))
-      rows.unshift({username:'all',name:'Group Chat (Sab)',last:'Sab ke sath chat',time:0});}
-  $('list').innerHTML=rows.map(r=>
-   `<div class="row" onclick="openChat('${r.username}','${esc(r.name)}')">
-    <div class="av">${r.username==='all'?'🌐':esc(r.name[0].toUpperCase())}
-    ${online.includes(r.username)?'<span class="dot"></span>':''}</div>
-    <div class="t"><div class="n">${esc(r.name)}</div>
-    <div class="l">${r.mine?'✓✓ ':''}${esc(r.last||'')}</div></div>
-    <div class="time">${r.time?tm(r.time):''}</div></div>`).join('');
+      rows.unshift({username:'all',name:'Group Chat (Sab)',last:'Sab ke sath chat',time:0});
+    rows=rows.filter(r=>match({username:r.username,name:r.name}));
+    html=rows.map(r=>row(r.username,r.name,r.last,r.time,r.mine)).join('');
+    const inInbox=new Set(rows.map(r=>r.username));
+    const rest=users.filter(u=>match(u)&&!inInbox.has(u.username));
+    if(rest.length)html+='<div class="sec">SAB LOG — CHAT SHURU KARO</div>'+
+      rest.map(u=>row(u.username,u.name,online.includes(u.username)?'online hai':'Chat shuru karo',0)).join('');
+    if(users.length===0)html+='<div class="invite">👋 <b>Abhi tum akelay ho</b><br>Doston ko link bhejo, wo account bana kar yahan aa jayenge.<br><button class="btn" onclick="invite()">Link Share Karo</button></div>';
+  }
+  $('list').innerHTML=html;
 }catch(e){}}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  tab=b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('search').style.display=tab==='profile'?'none':'block';loadList();});
+window.invite=async()=>{const url='https://asmat-tok-server.netlify.app/chat.html';
+  const text='AsmatChat par aao, mere sath chat karo! Mera username: @'+me.username+'\n'+url;
+  if(navigator.share){try{await navigator.share({title:'AsmatChat',text,url});return;}catch(e){}}
+  try{await navigator.clipboard.writeText(text);alert('Link copy ho gaya — dost ko bhej do ✅');}
+  catch(e){prompt('Ye link dost ko bhejo:',text);}};
+$('invite').onclick=()=>invite();
+window.callUser=(u,isVideo)=>{openChat(u);setTimeout(()=>startCall(isVideo),600);};
 $('q').oninput=loadList;
-window.openChat=(u,n)=>{other=u;otherName=n;$('main').style.display='none';
+$('msearch').oninput=()=>loadMsgs();
+window.openChat=(u)=>{other=u;const n=names[u]||u;otherName=n;$('main').style.display='none';
   $('chat').style.display='flex';$('cname').textContent=n;
   $('cav').textContent=u==='all'?'🌐':n[0].toUpperCase();
   $('acall').style.display=$('vcall').style.display=u==='all'?'none':'block';
@@ -132,12 +201,20 @@ window.openChat=(u,n)=>{other=u;otherName=n;$('main').style.display='none';
 $('back').onclick=showMain;
 async function loadMsgs(){if(!other)return;try{
   msgs=await api(`/api/chat/messages?me=${me.username}&other=${other}`);
+  for(const m of msgs){if(m.e2ee&&myKeys&&!m._dec){try{m.text=await decryptText(m.e2ee);}catch(e){m.text='🔒 (purani key)';}m._dec=1;}}
+  const last=msgs[msgs.length-1];
+  if(last&&last.from!==me.username&&window._lastId!==last.id){
+    if(window._lastId&&window.Notification&&Notification.permission==='granted'&&document.hidden)
+      new Notification('AsmatChat: '+last.from,{body:last.text||'Naya message'});
+    window._lastId=last.id;}
   const pres=await api('/api/chat/presence?me='+me.username);online=pres.online;
   const typ=pres.typing.filter(u=>other==='all'||u===other);
   $('typing').textContent=typ.length?typ.join(', ')+' typing...':
     (other!=='all'?(online.includes(other)?'online':''):'');
   const box=$('msgs');const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
-  box.innerHTML=msgs.length?msgs.map(m=>{
+  const sq=($('msearch').value||'').toLowerCase();
+  const shown=sq?msgs.filter(m=>(m.text||'').toLowerCase().includes(sq)):msgs;
+  box.innerHTML=shown.length?shown.map(m=>{
     const mine=m.from===me.username;
     const media=m.mediaType==='image'?`<img src="${m.media}">`:
       m.mediaType==='audio'?`<audio controls src="${m.media}"></audio>`:'';
@@ -152,22 +229,36 @@ async function loadMsgs(){if(!other)return;try{
 }catch(e){}}
 window.msgMenu=id=>{const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
   const mine=m.from===me.username;
-  const choice=prompt('1 = Reply'+(mine?'\n2 = Edit\n3 = Delete for everyone':'')+'\nNumber likho:');
-  if(choice==='1'){replyTo={from:m.from,text:m.text||'[media]'};
+  $('sheetbox').innerHTML=
+   `<button onclick="sheetAct('reply','${id}')">↩️ Reply</button>`+
+   (m.text?`<button onclick="sheetAct('copy','${id}')">📋 Copy</button>`:'')+
+   (mine&&m.text?`<button onclick="sheetAct('edit','${id}')">✏️ Edit</button>`:'')+
+   (mine?`<button class="danger" onclick="sheetAct('delete','${id}')">🗑️ Delete for everyone</button>`:'')+
+   `<button onclick="closeSheet()">✕ Band karo</button>`;
+  $('sheet').style.display='flex';};
+window.closeSheet=()=>$('sheet').style.display='none';
+$('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet();};
+window.sheetAct=(act,id)=>{const m=msgs.find(x=>x.id===id);closeSheet();if(!m)return;
+  if(act==='reply'){replyTo={from:m.from,text:m.text||'[media]'};
     $('replyprev').textContent='Reply: '+replyTo.text;$('replybar').style.display='flex';$('text').focus();}
-  else if(choice==='2'&&mine){const t=prompt('Naya message:',m.text);
-    if(t)post('/api/chat/edit',{id,me:me.username,text:t}).then(loadMsgs);}
-  else if(choice==='3'&&mine){if(confirm('Sab ke liye delete karoon?'))
-    post('/api/chat/delete',{id,me:me.username}).then(loadMsgs);}};
+  else if(act==='copy'){navigator.clipboard&&navigator.clipboard.writeText(m.text||'');}
+  else if(act==='edit'){const t=prompt('Naya message:',m.text);
+    if(t)post('/api/chat/edit',{id,me:me.username,text:t,token:me.token}).then(loadMsgs);}
+  else if(act==='delete'){if(confirm('Sab ke liye delete karoon?'))
+    post('/api/chat/delete',{id,me:me.username,token:me.token}).then(loadMsgs);}};
 $('cancelreply').onclick=()=>{replyTo=null;$('replybar').style.display='none';};
 async function sendMedia(media,mediaType,text=''){
   await post('/api/chat/send',{from:me.username,to:other,text,media,mediaType,replyTo});
   replyTo=null;$('replybar').style.display='none';loadMsgs();}
 async function send(){const t=$('text').value.trim();if(!t||!other)return;$('text').value='';
-  try{await sendMedia(null,null,t);}catch(e){alert(e.message);}}
+  try{window._e2ee=null;
+    if(other!=='all'&&myKeys){const r=await api('/api/chat/pubkey?user='+other);
+      if(r.pubkey){window._e2ee=await encryptText(t,r.pubkey);
+        await sendMedia(null,null,'🔒');window._e2ee=null;return;}}
+    await sendMedia(null,null,t);}catch(e){alert(e.message);}}
 $('send').onclick=send;$('text').onkeydown=e=>{if(e.key==='Enter')send();};
 let typeT;$('text').oninput=()=>{clearTimeout(typeT);
-  typeT=setTimeout(()=>post('/api/chat/typing',{me:me.username,to:other}).catch(()=>{}),300);};
+  typeT=setTimeout(()=>post('/api/chat/typing',{me:me.username,to:other,token:me.token}).catch(()=>{}),300);};
 $('imgbtn').onclick=()=>$('imgin').click();
 $('imgin').onchange=()=>{const f=$('imgin').files[0];if(!f)return;
   const img=new Image();img.onload=()=>{const c=document.createElement('canvas');
@@ -175,6 +266,10 @@ $('imgin').onchange=()=>{const f=$('imgin').files[0];if(!f)return;
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     sendMedia(c.toDataURL('image/jpeg',0.72),'image').catch(e=>alert(e.message));};
   img.src=URL.createObjectURL(f);};
+const EMO=['😀','😂','😍','😎','🤣','😊','🙏','👍','❤️','🔥','🎉','😢','😡','🤔','👏','💯','🌙','⭐','👑','💎','🏎️','⚽','🍔','☕'];
+$('emojis').innerHTML=EMO.map(e=>`<span onclick="addEmoji('${e}')">${e}</span>`).join('');
+window.addEmoji=e=>{$('text').value+=e;$('text').focus();};
+$('emojibtn').onclick=()=>{$('emojis').style.display=$('emojis').style.display==='block'?'none':'block';};
 let rec=null,chunks=[];
 $('micbtn').onclick=async()=>{try{
   if(!rec||rec.state==='inactive'){
@@ -191,7 +286,7 @@ $('micbtn').onclick=async()=>{try{
 // ---- Audio/Video Call (WebRTC) ----
 let pc=null,localStream=null,partner=null,pending=null,sigSince=Date.now(),muted=false;
 const rtc={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
-const signal=(to,kind,data)=>post('/api/chat/signal',{from:me.username,to,kind,data}).catch(()=>{});
+const signal=(to,kind,data)=>post('/api/chat/signal',{from:me.username,to,kind,data,token:me.token}).catch(()=>{});
 async function pollSignals(){if(!me)return;try{
   const sigs=await api(`/api/chat/signals?me=${me.username}&since=${sigSince}`);
   for(const s of sigs){sigSince=Math.max(sigSince,s.time);
@@ -236,5 +331,29 @@ function hangUp(notify){if(notify&&partner)signal(partner,'end',{});
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
   partner=null;pending=null;$('callmodal').style.display='none';}
 $('hang').onclick=()=>hangUp(true);
-if(me)showMain();
+
+// ---- E2EE (ECDH P-256 + AES-GCM) + Notifications ----
+let myKeys=null;
+async function initE2EE(){try{
+  myKeys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  const pub=await crypto.subtle.exportKey('jwk',myKeys.publicKey);
+  window._myPub=pub;
+  await post('/api/chat/pubkey',{me:me.username,token:me.token,pubkey:pub});
+  if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
+}catch(e){}}
+async function sharedKey(theirPub){
+  const pk=await crypto.subtle.importKey('jwk',theirPub,{name:'ECDH',namedCurve:'P-256'},false,[]);
+  return crypto.subtle.deriveKey({name:'ECDH',public:pk},myKeys.privateKey,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function encryptText(text,theirPub){
+  const k=await sharedKey(theirPub);const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(text));
+  return {iv:Array.from(iv),ciphertext:Array.from(new Uint8Array(ct)),senderPublicKey:window._myPub};}
+async function decryptText(e){
+  const k=await sharedKey(e.senderPublicKey);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(e.iv)},k,
+    new Uint8Array(e.ciphertext));
+  return new TextDecoder().decode(pt);}
+
+if(me){showMain();initE2EE();}
 </script></body></html>
